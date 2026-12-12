@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>つぶやきトレカ</title>
+<meta name="claude:search" content="Xのデータアーカイブ(zipやtweets.js)を読み込んで、自分のアカウントを1枚のトレーディングカードにするツール。フォロワー数でレアリティ、ポストのポジティブ度でHP、投稿時間帯や口調から属性と技が決まる。分析はすべてブラウザ内で行い、カードは画像にして保存できる。SNS診断、トレカメーカー、ポケモンカード風カード生成。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#22121f);--ink:light-dark(#1c1020,#fff1f6);--panel:light-dark(#fffaf0,#331b2e);--line:light-dark(#1c1020,#5c3655);--pink:light-dark(#ff2f7d,#ff6aa5);--soft:light-dark(#6b5560,#d7b9c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "M PLUS Rounded 1c",system-ui,sans-serif;font-weight:500;overflow-x:clip}
+h1,h2,.dela{font-family:"Dela Gothic One","M PLUS Rounded 1c",sans-serif;font-weight:400}
+button,input{font:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:22px 16px 6px;max-width:1240px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:end;gap:6px 18px}
+header h1{font-size:clamp(34px,7vw,52px);line-height:1.05;margin:0}
+header p{margin:0 0 6px;color:var(--soft);font-weight:700}
+</style>
+<header>
+  <h1>つぶやきトレカ</h1>
+  <p>Xのデータアーカイブから、あなただけの1枚をつくる</p>
+</header>
+
+<style>
+main{max-width:1240px;margin:0 auto;padding:12px 16px 48px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;align-items:center;gap:14px;position:sticky;top:12px}
+@media(max-width:820px){.stage{position:static}}
+.sample{font-size:13px;color:var(--soft);font-weight:700;min-height:1.4em;text-align:center}
+.acts{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.btn{min-height:46px;padding:0 20px;border-radius:999px;border:2.5px solid var(--line);background:var(--panel);color:var(--ink);font-weight:800}
+.btn.main{background:var(--pink);color:#fff;border-color:var(--pink)}
+.btn:active{transform:translateY(1px)}
+
+/* ---- card ---- */
+.tilt{perspective:900px;width:min(360px,88vw)}
+.card{--c1:#fff3b0;--c2:#ffcf3f;--ci:#3a2a00;--rx:0deg;--ry:0deg;--mx:50%;--my:50%;
+  container-type:inline-size;position:relative;width:100%;aspect-ratio:63/88;border-radius:4.5cqw;padding:3.2cqw;
+  background:linear-gradient(145deg,#f4f4f4,#9c9c9c 45%,#e9e9e9 70%,#8a8a8a);box-shadow:0 18px 40px rgba(40,10,30,.35);
+  transform:rotateX(var(--rx)) rotateY(var(--ry));transition:transform .25s ease-out;font-family:"M PLUS Rounded 1c",sans-serif;color:var(--ci)}
+.card[data-r=R]{background:linear-gradient(145deg,#cfe6ff,#4f8fd8 45%,#d8ecff 70%,#3a6fb5)}
+.card[data-r=SR]{background:linear-gradient(145deg,#fff2b8,#d6a21e 40%,#fff5c9 65%,#b07d08)}
+.card[data-r=SSR]{background:linear-gradient(135deg,#ff9ac6,#ffe17a 25%,#8cf5c6 50%,#8fc8ff 75%,#d29bff)}
+.card[data-r=UR]{background:linear-gradient(135deg,#1a1a1a,#d9b23c 20%,#1a1a1a 40%,#f5d77a 60%,#1a1a1a 80%,#c9a033)}
+.inner{position:relative;height:100%;border-radius:2.6cqw;background:linear-gradient(170deg,var(--c1),var(--c2));padding:3cqw 3.4cqw;display:flex;flex-direction:column;gap:1.9cqw;overflow:hidden}
+.top{display:flex;align-items:center;gap:2cqw}
+.rar{font-family:"Dela Gothic One",sans-serif;font-size:3.4cqw;padding:.6cqw 1.8cqw;border-radius:1.4cqw;background:var(--ci);color:var(--c1);flex:none}
+.nm{font-weight:800;font-size:5.6cqw;line-height:1.1;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hp{display:flex;align-items:baseline;gap:.6cqw;flex:none;font-weight:800}
+.hp small{font-size:3.2cqw}
+.hp b{font-family:"Dela Gothic One",sans-serif;font-size:7.4cqw;line-height:1;font-weight:400}
+.el{width:7.6cqw;height:7.6cqw;border-radius:50%;background:var(--ci);color:var(--c1);display:grid;place-items:center;font-weight:800;font-size:4.2cqw;flex:none}
+.art{position:relative;height:50cqw;border-radius:1.6cqw;border:1.2cqw solid rgba(255,255,255,.75);overflow:hidden;background:radial-gradient(circle at 30% 30%,rgba(255,255,255,.8),transparent 55%),linear-gradient(135deg,var(--c2),var(--c1));box-shadow:0 .6cqw 1.6cqw rgba(0,0,0,.18)}
+.art img{width:100%;height:100%;object-fit:cover;display:block}
+.art .ini{position:absolute;inset:0;display:grid;place-items:center;font-family:"Dela Gothic One",sans-serif;font-size:20cqw;color:rgba(255,255,255,.9);text-shadow:0 1cqw 0 rgba(0,0,0,.15)}
+.meta{display:flex;justify-content:space-between;font-size:2.9cqw;font-weight:700;margin-top:-1cqw;opacity:.8;gap:2cqw}
+.meta span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:1.2cqw}
+.chip{font-size:3cqw;font-weight:800;padding:.5cqw 2cqw;border-radius:99px;background:rgba(255,255,255,.7);border:.4cqw solid var(--ci)}
+.chip.t{background:var(--ci);color:var(--c1)}
+.abil{font-size:3.1cqw;line-height:1.35;background:rgba(255,255,255,.45);border-radius:1.4cqw;padding:1.2cqw 2cqw}
+.abil b{color:#d0004f}
+.moves{display:flex;flex-direction:column;gap:1.3cqw}
+.mv{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:2cqw;border-bottom:.35cqw solid rgba(0,0,0,.18);padding-bottom:1.1cqw}
+.mv b{font-size:4.4cqw;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv i{font-style:normal;font-family:"Dela Gothic One",sans-serif;font-size:5.4cqw}
+.mv small{grid-column:1/-1;font-size:2.8cqw;line-height:1.35;opacity:.85}
+.flav{margin-top:auto;font-size:2.8cqw;line-height:1.45;padding:1.4cqw 2cqw;border:.35cqw solid rgba(0,0,0,.25);border-radius:1.2cqw;background:rgba(255,255,255,.35);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.foot{display:flex;justify-content:space-between;align-items:center;font-size:2.8cqw;font-weight:800;gap:2cqw}
+.stars{color:#d0004f;letter-spacing:.3cqw;font-size:3.4cqw}
+.holo{position:absolute;inset:0;border-radius:4.5cqw;pointer-events:none;mix-blend-mode:color-dodge;opacity:0;
+  background:radial-gradient(circle at var(--mx) var(--my),rgba(255,255,255,.55),transparent 40%),linear-gradient(115deg,transparent 20%,rgba(255,120,200,.35) 35%,rgba(120,255,230,.35) 50%,rgba(140,170,255,.35) 65%,transparent 80%);
+  background-size:100% 100%,250% 250%;background-position:center,var(--mx) var(--my)}
+.card[data-r=SSR] .holo,.card[data-r=UR] .holo{opacity:.85}
+.card[data-r=SR] .holo{opacity:.35}
+.card[data-el=yami]{--ci:#f3e8ff}
+.card[data-el=yami] .chip{background:rgba(0,0,0,.25)}
+.card[data-el=yami] .abil,.card[data-el=yami] .flav{background:rgba(0,0,0,.25)}
+.card[data-el=yami] .abil b,.card[data-el=yami] .stars{color:#ff9ad0}
+.card[data-el=yami] .mv{border-color:rgba(255,255,255,.25)}
+</style>
+
+<main>
+<section class="stage">
+  <div class="tilt"><div class="card" id="card"></div></div>
+  <div class="sample" id="sampleNote">これはサンプルのカードです</div>
+  <div class="acts">
+    <button class="btn main" id="saveBtn" type="button">画像にする</button>
+    <button class="btn" id="demoBtn" type="button">サンプルをもう一枚</button>
+  </div>
+</section>
+
+<style>
+.panel{display:flex;flex-direction:column;gap:18px}
+.box{background:var(--panel);border:2.5px solid var(--line);border-radius:22px;padding:20px}
+.box h2{font-size:24px;line-height:1.1;margin:0 0 10px}
+.drop{border:2.5px dashed var(--pink);border-radius:18px;padding:22px 16px;text-align:center;display:flex;flex-direction:column;gap:12px;align-items:center;transition:background .15s}
+.drop.on{background:color-mix(in srgb,var(--pink) 15%,transparent)}
+.drop p{margin:0;color:var(--soft);font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hide{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.status{font-weight:800;font-size:14px;min-height:1.5em;margin-top:10px;text-align:center}
+.status.err{color:#e01b4c}
+.fol{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px}
+.fol label{font-weight:800;font-size:14px}
+.fol input{width:140px;font-size:16px;min-height:44px;padding:0 12px;border-radius:12px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
+.priv{font-size:13px;color:var(--soft);margin:12px 0 0}
+ol{margin:0;padding-inline-start:1.3em}
+ol li{margin:4px 0}
+.note{font-size:13px;color:var(--soft);margin:8px 0 0}
+</style>
+
+<section class="panel">
+  <div class="box">
+    <h2>アーカイブを読み込む</h2>
+    <div class="drop" id="drop">
+      <p>zipをそのままドロップ、または中の data フォルダを選んでね</p>
+      <div class="row">
+        <button class="btn main" type="button" id="pickZip">zipを選ぶ</button>
+        <button class="btn" type="button" id="pickDir">フォルダを選ぶ</button>
+        <button class="btn" type="button" id="pickJs">jsファイルを選ぶ</button>
+      </div>
+      <input class="hide" type="file" id="fZip" accept=".zip,application/zip">
+      <input class="hide" type="file" id="fDir" webkitdirectory multiple>
+      <input class="hide" type="file" id="fJs" accept=".js" multiple>
+    </div>
+    <div class="status" id="status"></div>
+    <div class="fol">
+      <label for="folIn">フォロワー数</label>
+      <input id="folIn" type="number" inputmode="numeric" min="0" placeholder="自動">
+      <span class="note" style="margin:0">アーカイブから自動で数えるよ。手で直してもOK</span>
+    </div>
+    <p class="priv">ファイルはこの端末のブラウザの中だけで読み込みます。どこにも送信しません。</p>
+  </div>
+
+  <div class="box">
+    <h2>アーカイブの取り方</h2>
+    <ol>
+      <li>Xの「設定とプライバシー」→「アカウント」→「データのアーカイブをダウンロード」</li>
+      <li>本人確認をして、アーカイブをリクエスト</li>
+      <li>準備ができたら通知が届くので、zipをダウンロード</li>
+      <li>このページにzipを入れるだけ！</li>
+    </ol>
+    <p class="note">準備には時間がかかることがあるよ。zipが大きすぎて開けない時は、解凍して data フォルダの tweets.js・follower.js・account.js・profile.js だけ選んでもOK。</p>
+  </div>
+
+  <div class="box" id="anaBox">
+    <h2>分析のなかみ</h2>
+    <div id="ana"></div>
+  </div>
+
+  <div class="box">
+    <h2>カードのきまり</h2>
+    <div id="rules"></div>
+  </div>
+</section>
+</main>
+
+<style>
+.bars{display:flex;flex-direction:column;gap:8px}
+.bar{display:grid;grid-template-columns:7.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px;font-weight:700}
+.bar .tr{height:14px;border-radius:99px;background:color-mix(in srgb,var(--ink) 12%,transparent);overflow:hidden}
+.bar .tr i{display:block;height:100%;border-radius:99px;background:var(--pink)}
+.bar span:last-child{text-align:end;font-variant-numeric:tabular-nums}
+.hours{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:2px;align-items:end;height:70px;margin:6px 0 2px}
+.hours i{background:var(--pink);border-radius:3px 3px 0 0;min-height:2px}
+.hlab{display:flex;justify-content:space-between;font-size:12px;color:var(--soft)}
+.big{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.big div{border:2px solid var(--line);border-radius:14px;padding:8px 10px}
+.big b{display:block;font-family:"Dela Gothic One",sans-serif;font-weight:400;font-size:22px;line-height:1.2}
+.big small{font-size:13px;color:var(--soft);font-weight:700}
+h3{font-size:15px;margin:16px 0 8px}
+.rtab{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;font-size:14px;align-items:center}
+.rtab b{font-family:"Dela Gothic One",sans-serif;font-weight:400}
+.modal{position:fixed;inset:0;background:rgba(20,5,15,.75);display:none;place-items:center;padding:16px;z-index:9}
+.modal.on{display:grid}
+.modal div{background:var(--panel);border-radius:22px;padding:16px;max-width:420px;width:100%;text-align:center;display:flex;flex-direction:column;gap:12px;max-height:94vh;overflow:auto}
+.modal img{width:100%;height:auto;border-radius:12px}
+.modal p{margin:0;font-weight:800;font-size:14px}
+</style>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="カード画像">
+  <div>
+    <p id="mTxt">画像を作っています…</p>
+    <img id="mImg" alt="生成したトレカ画像">
+    <button class="btn" type="button" id="mClose">閉じる</button>
+  </div>
+</div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- 辞書 ---------- */
+const POS=['嬉しい','うれしい','楽しい','たのしい','最高','好き','すき','ありがとう','感謝','幸せ','しあわせ','可愛い','かわいい','素敵','すてき','おめでとう','天才','最強','美味しい','おいしい','うまい','面白い','おもしろい','楽しみ','頑張','がんば','よかった','良かった','癒','ハッピー','やった','わくわく','ワクワク','感動','尊い','えらい','偉い','助か','ナイス','すごい','凄い','笑顔','大成功','優勝','ありがたい','神回','😊','😆','🥰','😍','✨','🎉','💕','❤','👍','🙌','💖','☺','😄','🥳'];
+const NEG=['疲れ','つかれ','しんどい','つらい','辛い','嫌い','きらい','最悪','無理','むり','だるい','ダルい','眠い','ねむい','悲しい','かなしい','寂しい','さみしい','ムカつく','むかつく','イライラ','うざい','ウザい','怖い','こわい','泣','不安','憂鬱','めんどう','面倒','めんどくさ','クソ','くそ','ひどい','酷い','失敗','後悔','痛い','絶望','終わった','虚無','😭','😢','😡','💢','😩','😞','😔','🥲','😫','😤'];
+const STOP=new Set('これ それ あれ この その あの ある いる する なる こと もの よう ため って けど から まで ので のに です ます でも ない ちょっと 今日 明日 昨日 本当 ほんと みたい 思う 思っ 感じ 自分 みんな あと さん ちゃん くん られ てる ちゃう じゃ なっ やっ あっ いっ しまう なんか とか だけ まだ もう また RT https http amp co www 今 人 方 時 日 年 月 中 後 前 気 的 私 僕 俺 うち 何 誰 どこ そう こう ここ そこ 一 二 三 好き 最高 無理'.split(' '));
+
+const EL={
+  hikari:{n:'光',c1:'#fff7c2',c2:'#ffc93c',ci:'#3d2a00',mv:['シャイン','・スマイル']},
+  yami:{n:'闇',c1:'#6a3d8f',c2:'#1d0f2e',ci:'#f3e8ff',mv:['シャドウ','・ナイトメア']},
+  honoo:{n:'炎',c1:'#ffc2a8',c2:'#ff5a36',ci:'#3a0a00',mv:['バースト','・フレア']},
+  mizu:{n:'水',c1:'#c9f0ff',c2:'#4aa6e0',ci:'#05263d',mv:['ストリーム','・スプラッシュ']},
+  kaze:{n:'風',c1:'#e0fff0',c2:'#46cf98',ci:'#06301f',mv:['トルネード','・ブリーズ']},
+  kami:{n:'雷',c1:'#fffab8',c2:'#f2b600',ci:'#382a00',mv:['スパーク','・ボルト']},
+  hana:{n:'花',c1:'#ffe0ee',c2:'#ff78b4',ci:'#45001f',mv:['ブルーム','・フラワー']},
+  tsuchi:{n:'土',c1:'#f5e2c6',c2:'#bf8746',ci:'#2e1a05',mv:['クエイク','・ロック']}
+};
+const TEND=[
+  {k:'talk',n:'リプ魔',base:.3,el:'kaze'},
+  {k:'rt',n:'拡散屋',base:.25,el:'kami'},
+  {k:'lol',n:'草生やし',base:.12,el:'hana'},
+  {k:'emoji',n:'絵文字使い',base:.2,el:'hana'},
+  {k:'long',n:'長文論客',base:70,el:'mizu'},
+  {k:'photo',n:'写真家',base:.15,el:'tsuchi'},
+  {k:'hot',n:'熱血',base:.25,el:'honoo'},
+  {k:'q',n:'好奇心',base:.12,el:'mizu'},
+  {k:'tag',n:'タグ職人',base:.08,el:'kami'},
+  {k:'short',n:'ひとこと派',base:.35,el:'tsuchi'}
+];
+const TIMES=[
+  {n:'朝活',h:[5,6,7,8,9]},
+  {n:'昼行性',h:[10,11,12,13,14,15,16]},
+  {n:'夕暮れ',h:[17,18,19,20,21]},
+  {n:'夜更かし',h:[22,23,0,1]},
+  {n:'丑三つ時',h:[2,3,4]}
+];
+const STYLES=[
+  {k:'keigo',n:'敬語',re:/(です|ます|ました|でした|ません|ください)/,th:.25,ab:['礼儀正しさ','受けるダメージを20へらす']},
+  {k:'kansai',n:'関西弁',re:/(やん|やで|ねん|へんかった|せやな|あかん|ほんま|おおきに|しゃーない)/,th:.05,ab:['ツッコミ返し','相手の技を1回だけはね返す']},
+  {k:'gal',n:'ギャル語',re:/(ぴえん|それな|まじ|マジ|ガチ|ちな|しか勝たん|ぱお|ばいぶす|あげ)/,th:.06,ab:['ノリと勢い','先攻なら攻撃+30']},
+  {k:'otaku',n:'オタク語',re:/(尊い|推し|沼|オタク|情緒|解釈|供給|てぇてぇ|限界)/,th:.06,ab:['推しパワー','HPが半分以下になると攻撃2倍']}
+];
+const TAME={n:'タメ口',ab:['自然体','状態異常にならない']};
+const RARITY=[['N',0,1],['R',100,2],['SR',500,3],['SSR',2000,4],['UR',10000,5]];
+
+/* ---------- 分析 ---------- */
+const clean=t=>t.replace(/https?:\/\/\S+/g,'').replace(/@\w+/g,'').replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>');
+const cnt=(t,l)=>{let n=0;for(const w of l)if(t.includes(w))n++;return n};
+const seg=typeof Intl!=='undefined'&&Intl.Segmenter?new Intl.Segmenter('ja',{granularity:'word'}):null;
+function words(t){
+  if(seg)return[...seg.segment(t)].filter(s=>s.isWordLike).map(s=>s.segment);
+  return t.match(/[゠-ヿ一-鿿]{2,}|[A-Za-z]{3,}/g)||[];
+}
+function goodWord(w){
+  if(w.length<2||w.length>10||STOP.has(w)||/^\d+$/.test(w))return false;
+  if(/^[぀-ゟ]+$/.test(w))return w.length>=4;
+  if(/^[A-Za-z]+$/.test(w))return w.length>=3;
+  return true;
+}
+function analyze(d){
+  const all=d.tweets, own=all.filter(t=>!t.rt), base=own.length?own:all;
+  const hours=Array(24).fill(0);all.forEach(t=>hours[t.h]++);
+  let pos=0,neg=0,len=0,likes=0,c={talk:0,lol:0,emoji:0,photo:0,hot:0,q:0,tag:0,short:0};
+  const st={keigo:0,kansai:0,gal:0,otaku:0},freq=new Map();
+  for(const t of base){
+    const x=clean(t.text);
+    pos+=cnt(x,POS);neg+=cnt(x,NEG);len+=x.length;likes+=t.likes||0;
+    if(t.reply)c.talk++;
+    if(/[wｗ]{2,}|草|笑/.test(x))c.lol++;
+    if(/\p{Extended_Pictographic}/u.test(x))c.emoji++;
+    if(t.media)c.photo++;
+    if(/[!！]/.test(x))c.hot++;
+    if(/[?？]/.test(x))c.q++;
+    if(/#\S/.test(x))c.tag++;
+    if(x.trim().length<15)c.short++;
+    for(const s of STYLES)if(s.re.test(x))st[s.k]++;
+    for(const w of new Set(words(x)))if(goodWord(w))freq.set(w,(freq.get(w)||0)+1);
+  }
+  const n=Math.max(base.length,1);
+  const rate={talk:c.talk/n,rt:all.length?(all.length-own.length)/all.length:0,lol:c.lol/n,emoji:c.emoji/n,long:len/n,photo:c.photo/n,hot:c.hot/n,q:c.q/n,tag:c.tag/n,short:c.short/n};
+  const tend=TEND.map(t=>({...t,v:rate[t.k],s:rate[t.k]/t.base})).sort((a,b)=>b.s-a.s);
+  const positivity=(pos+2)/(pos+neg+4);
+  const tb=TIMES.map(t=>({...t,v:t.h.reduce((a,h)=>a+hours[h],0)})).sort((a,b)=>b.v-a.v)[0];
+  const peak=hours.indexOf(Math.max(...hours));
+  let style=TAME,best=0;
+  for(const s of STYLES){const r=st[s.k]/n;if(r>=s.th&&r/s.th>best){best=r/s.th;style=s}}
+  let el=tend[0].el;
+  if(positivity>=.78)el='hikari';
+  else if(positivity<=.4||(['夜更かし','丑三つ時'].includes(tb.n)&&positivity<.55))el='yami';
+  const top=[...freq].sort((a,b)=>b[1]-a[1]);
+  const fol=d.followers??0;
+  const rar=[...RARITY].reverse().find(r=>fol>=r[1]);
+  const hp=Math.round((80+positivity*220)/10)*10;
+  const avgLike=likes/n;
+  const dmg1=Math.max(20,Math.min(150,Math.round((20+Math.sqrt(avgLike)*12)/10)*10));
+  const dmg2=Math.min(300,dmg1*2+30);
+  const dates=all.map(t=>t.d).filter(Boolean).sort((a,b)=>a-b);
+  const days=dates.length>1?Math.max(1,(dates.at(-1)-dates[0])/864e5):1;
+  const bestT=[...base].sort((a,b)=>(b.likes||0)-(a.likes||0))[0];
+  return{all,own,hours,positivity,pos,neg,tend,tb,peak,style,el,top,fol,rar,hp,avgLike,dmg1,dmg2,perDay:all.length/days,since:dates[0],bestT};
+}
+
+/* ---------- 描画 ---------- */
+let cur=null;
+function hash(s){let h=7;for(const ch of s)h=(h*31+ch.codePointAt(0))>>>0;return h}
+function render(){
+  const d=state, a=analyze(d); cur=a;
+  const e=EL[a.el], card=$('#card');
+  card.dataset.r=a.rar[0];card.dataset.el=a.el;
+  card.style.setProperty('--c1',e.c1);card.style.setProperty('--c2',e.c2);card.style.setProperty('--ci',e.ci);
+  const w1=a.top[0]||['つぶやき',a.all.length], w2=a.top[1]||['いいね',0];
+  const name=d.name||'名無しさん', user=d.user||'unknown';
+  const no=String(hash(user)%1000).padStart(3,'0');
+  const flav=d.bio||(a.bestT?clean(a.bestT.text).trim():'')||'まだ何もつぶやいていない、ふしぎなアカウント。';
+  const ini=[...name][0]||'?';
+  card.innerHTML=`<div class="inner">
+    <div class="top"><span class="rar">${a.rar[0]}</span><span class="nm">${esc(name)}</span>
+      <span class="hp"><small>HP</small><b>${a.hp}</b></span><span class="el">${e.n}</span></div>
+    <div class="art">${d.avatar?`<img src="${esc(d.avatar)}" alt="">`:`<div class="ini">${esc(ini)}</div>`}</div>
+    <div class="meta"><span>@${esc(user)}</span><span>${e.n}属性・${esc(a.tb.n)}タイプ</span></div>
+    <div class="chips"><span class="chip t">${esc(a.tb.n)}</span><span class="chip">${esc(a.tend[0].n)}</span><span class="chip">${esc(a.tend[1].n)}</span><span class="chip">${esc(a.style.n)}</span></div>
+    <div class="abil"><b>特性「${esc(a.style.ab[0])}」</b> ${esc(a.style.ab[1])}</div>
+    <div class="moves">
+      <div class="mv"><b>${esc(w1[0]+e.mv[0])}</b><i>${a.dmg1}</i><small>「${esc(w1[0])}」を${w1[1]}回ポストした想いをぶつける。</small></div>
+      <div class="mv"><b>${esc(w2[0]+e.mv[1])}</b><i>${a.dmg2}</i><small>「${esc(w2[0])}」${w2[1]}回分の力をためて放つ。自分にも20ダメージ。</small></div>
+    </div>
+    <div class="flav">${esc(flav)}</div>
+    <div class="foot"><span class="stars">${'★'.repeat(a.rar[2])}</span><span>フォロワー ${a.fol.toLocaleString()}</span><span>No.${no}</span></div>
+  </div><div class="holo" data-html2canvas-ignore></div>`;
+  renderAna(a);
+}
+function bar(l,v,txt){return`<div class="bar"><span>${esc(l)}</span><span class="tr"><i style="width:${Math.max(2,Math.min(100,v*100)).toFixed(1)}%"></i></span><span>${esc(txt)}</span></div>`}
+function renderAna(a){
+  const mx=Math.max(...a.hours,1);
+  $('#ana').innerHTML=`<div class="big">
+      <div><b>${a.all.length.toLocaleString()}</b><small>ポスト数</small></div>
+      <div><b>${Math.round(a.positivity*100)}%</b><small>ポジティブ度</small></div>
+      <div><b>${a.perDay.toFixed(1)}</b><small>1日あたり</small></div></div>
+    <div class="bars">${bar('ポジ語',a.pos/Math.max(a.pos+a.neg,1),a.pos+'回')}${bar('ネガ語',a.neg/Math.max(a.pos+a.neg,1),a.neg+'回')}</div>
+    <h3>投稿する時間帯(いちばん多いのは${a.peak}時台)</h3>
+    <div class="hours">${a.hours.map(h=>`<i style="height:${(h/mx*100).toFixed(1)}%"></i>`).join('')}</div>
+    <div class="hlab"><span>0時</span><span>6時</span><span>12時</span><span>18時</span><span>23時</span></div>
+    <h3>ポストの傾向(ふつうの人を1とした強さ)</h3>
+    <div class="bars">${a.tend.slice(0,6).map(t=>bar(t.n,t.s/Math.max(a.tend[0].s,1),'×'+t.s.toFixed(1))).join('')}</div>
+    <h3>よく使う言葉</h3>
+    <div class="bars">${a.top.slice(0,5).map(w=>bar(w[0],w[1]/a.top[0][1],w[1]+'回')).join('')||'<p class="note">まだ見つからないよ</p>'}</div>`;
+}
+$('#rules').innerHTML=`<div class="rtab">
+  ${RARITY.map((r,i)=>`<b>${r[0]}</b><span>フォロワー ${r[1].toLocaleString()}人${RARITY[i+1]?'〜'+(RARITY[i+1][1]-1).toLocaleString()+'人':'以上'}</span>`).join('')}
+  <b>HP</b><span>ポジティブな言葉が多いほど高い(80〜300)</span>
+  <b>属性</b><span>いちばん強い傾向で決まる。とても前向きなら光、ネガ多めや深夜型だと闇</span>
+  <b>技</b><span>よく使う言葉が技の名前に。威力は平均いいね数で決まる</span>
+  <b>特性</b><span>口調(敬語・関西弁・ギャル語・オタク語・タメ口)で決まる</span>
+  <b>説明文</b><span>プロフィール文、なければいちばん「いいね」されたポスト</span></div>`;
+
+/* ---------- サンプル ---------- */
+const SAMPLES=[
+  {name:'ゆめかわ',user:'yumekawa_demo',bio:'パフェと文房具がすき。夜はだいたい起きてる。',followers:1280,words:['パフェ','新作','カフェ','文房具','推し'],night:true,mood:.7},
+  {name:'朝ランの人',user:'morning_run_demo',bio:'毎朝5kmはしってます。今日もいい天気ですね！',followers:86,words:['ランニング','朝ごはん','天気','公園','筋トレ'],night:false,mood:.85},
+  {name:'徹夜の勇者',user:'tetsuya_demo',bio:'締め切りと戦う日々。',followers:15400,words:['締め切り','課題','コーヒー','レポート','ゲーム'],night:true,mood:.35}
+];
+let si=0;
+function makeSample(s){
+  const P=['楽しい','最高','ありがとう','かわいい','嬉しい✨','楽しみ！'],N=['疲れた','眠い','つらい','無理😭','だるい'],E=['です','ます','w','www','！','？','笑',''];
+  const tw=[],now=Date.now();
+  for(let i=0;i<240;i++){
+    const r=Math.random(),w=s.words[Math.floor(Math.random()*s.words.length)],w2=s.words[Math.floor(Math.random()*2)];
+    const f=Math.random()<s.mood?P[i%P.length]:N[i%N.length];
+    let h=s.night?[22,23,0,1,2,21,20,13][i%8]:[5,6,7,8,12,19,7,6][i%8];
+    tw.push({text:`${w}${r<.5?'が':'の'}${w2}${f}${E[i%E.length]}`,h,rt:r<.12,reply:r>.75,media:r>.4&&r<.55,likes:Math.floor(Math.random()*Math.sqrt(s.followers)),d:new Date(now-i*864e5*1.3)});
+  }
+  return tw;
+}
+function loadSample(){
+  const s=SAMPLES[si++%SAMPLES.length];
+  state={sample:true,name:s.name,user:s.user,bio:s.bio,followers:s.followers,avatar:null,tweets:makeSample(s)};
+  $('#folIn').value='';$('#sampleNote').textContent='これはサンプルのカードです';render();
+}
+
+/* ---------- zip(必要なファイルだけ取り出す) ---------- */
+async function zipEntries(file){
+  const tl=Math.min(file.size,65600),tail=new DataView(await file.slice(file.size-tl).arrayBuffer());
+  let eo=-1;for(let i=tl-22;i>=0;i--)if(tail.getUint32(i,true)===0x06054b50){eo=i;break}
+  if(eo<0)throw new Error('zipとして読めませんでした');
+  let cnt=tail.getUint16(eo+10,true),size=tail.getUint32(eo+12,true),off=tail.getUint32(eo+16,true);
+  if((off===0xFFFFFFFF||cnt===0xFFFF||size===0xFFFFFFFF)&&eo>=20&&tail.getUint32(eo-20,true)===0x07064b50){
+    const zo=Number(tail.getBigUint64(eo-12,true)),z=new DataView(await file.slice(zo,zo+56).arrayBuffer());
+    size=Number(z.getBigUint64(40,true));off=Number(z.getBigUint64(48,true));
+  }
+  const cd=new DataView(await file.slice(off,off+size).arrayBuffer()),dec=new TextDecoder(),out=[];
+  let p=0;
+  while(p+46<=cd.byteLength&&cd.getUint32(p,true)===0x02014b50){
+    const m=cd.getUint16(p+10,true),nl=cd.getUint16(p+28,true),el=cd.getUint16(p+30,true),cl=cd.getUint16(p+32,true);
+    let cs=cd.getUint32(p+20,true),us=cd.getUint32(p+24,true),lo=cd.getUint32(p+42,true);
+    const name=dec.decode(new Uint8Array(cd.buffer,p+46,nl));
+    let e=p+46+nl;const end=e+el;
+    while(e+4<=end){const id=cd.getUint16(e,true),sz=cd.getUint16(e+2,true);
+      if(id===1){let q=e+4;if(us===0xFFFFFFFF){us=Number(cd.getBigUint64(q,true));q+=8}if(cs===0xFFFFFFFF){cs=Number(cd.getBigUint64(q,true));q+=8}if(lo===0xFFFFFFFF)lo=Number(cd.getBigUint64(q,true))}
+      e+=4+sz}
+    out.push({name,m,cs,lo,get:async()=>{
+      const h=new DataView(await file.slice(lo,lo+30).arrayBuffer()),st=lo+30+h.getUint16(26,true)+h.getUint16(28,true),b=file.slice(st,st+cs);
+      if(m===0)return b;
+      if(m===8)return new Response(b.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob();
+      throw new Error('対応していない圧縮形式です')}});
+    p=end+cl;
+  }
+  return out;
+}
+
+/* ---------- アーカイブ読み込み ---------- */
+const parseYTD=t=>JSON.parse(t.slice(t.indexOf('=')+1).trim().replace(/;$/,''));
+const MON={Jan:0,Feb:1,Mar:2,Apr:3,May:4,Jun:5,Jul:6,Aug:7,Sep:8,Oct:9,Nov:10,Dec:11};
+function pdate(s){const m=/\w{3} (\w{3}) (\d+) (\d+):(\d+):(\d+) [+-]\d{4} (\d{4})/.exec(s||'');return m?new Date(Date.UTC(+m[6],MON[m[1]],+m[2],+m[3],+m[4],+m[5])):null}
+const toURL=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
+function status(t,err){const s=$('#status');s.textContent=t;s.classList.toggle('err',!!err)}
+
+async function loadFiles(list){ // list: [{name, get()}]
+  const pick=re=>list.filter(f=>re.test(f.name.replace(/\\/g,'/')));
+  const tf=pick(/(^|\/)tweets?(-part\d+)?\.js$/);
+  if(!tf.length)throw new Error('tweets.js が見つからなかったよ。アーカイブのzipか data フォルダを選んでね');
+  status('ポストを読み込み中…');
+  const tweets=[];
+  for(const f of tf){for(const x of parseYTD(await (await f.get()).text())){
+    const t=x.tweet||x,txt=t.full_text||t.text||'',d=pdate(t.created_at);
+    tweets.push({text:txt,h:d?d.getHours():12,d,rt:/^RT @/.test(txt)||t.retweeted===true,reply:!!(t.in_reply_to_status_id_str||t.in_reply_to_status_id),media:!!(t.extended_entities?.media||t.entities?.media),likes:+t.favorite_count||0});
+  }}
+  const S={sample:false,tweets,name:'',user:'',bio:'',followers:null,avatar:null};
+  const fol=pick(/(^|\/)follower(-part\d+)?\.js$/);
+  if(fol.length){let n=0;for(const f of fol)n+=parseYTD(await (await f.get()).text()).length;S.followers=n}
+  const acc=pick(/(^|\/)account\.js$/)[0];
+  if(acc){const a=parseYTD(await (await acc.get()).text())[0]?.account||{};S.name=a.accountDisplayName||'';S.user=a.username||''}
+  const pro=pick(/(^|\/)profile\.js$/)[0];let av='';
+  if(pro){const p=parseYTD(await (await pro.get()).text())[0]?.profile||{};S.bio=p.description?.bio||'';av=(p.avatarMediaUrl||'').split('/').pop()}
+  const imgs=pick(/profile_media\/[^/]+\.(jpe?g|png|gif|webp)$/i);
+  const im=(av&&imgs.find(f=>f.name.endsWith(av)))||imgs.find(f=>!/banner/i.test(f.name));
+  if(im){try{S.avatar=await toURL(await im.get())}catch(e){}}
+  if(!S.name)S.name=S.user||'わたし';
+  return S;
+}
+async function handle(files){
+  try{
+    files=[...files];if(!files.length)return;
+    status('ファイルを開いています…');
+    let list;
+    const z=files.find(f=>/\.zip$/i.test(f.name));
+    if(z){list=await zipEntries(z)}
+    else list=files.map(f=>({name:f.webkitRelativePath||f.name,get:async()=>f}));
+    state=await loadFiles(list);
+    if(state.followers==null){status(`${state.tweets.length.toLocaleString()}件のポストを読み込んだよ！フォロワー数は手で入れてね`)}
+    else status(`${state.tweets.length.toLocaleString()}件のポストを読み込んだよ！`);
+    $('#folIn').value=state.followers??'';
+    $('#sampleNote').textContent=`@${state.user||'you'} のカードができたよ`;
+    render();
+    document.querySelector('.stage').scrollIntoView({behavior:'smooth',block:'start'});
+  }catch(e){console.error(e);status(e.message||'読み込みに失敗しました',true)}
+}
+
+/* ---------- 操作 ---------- */
+$('#pickZip').onclick=()=>$('#fZip').click();
+$('#pickDir').onclick=()=>$('#fDir').click();
+$('#pickJs').onclick=()=>$('#fJs').click();
+['#fZip','#fDir','#fJs'].forEach(id=>$(id).addEventListener('change',e=>{handle(e.target.files);e.target.value=''}));
+const drop=$('#drop');
+drop.addEventListener('dragover',e=>{e.preventDefault();drop.classList.add('on')});
+drop.addEventListener('dragleave',()=>drop.classList.remove('on'));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('on');handle(e.dataTransfer.files)});
+$('#folIn').addEventListener('input',e=>{const v=e.target.value;state.followers=v===''?(state.sample?state.followers:0):Math.max(0,+v);render()});
+$('#demoBtn').onclick=loadSample;
+
+const card=$('#card'),tilt=document.querySelector('.tilt');
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+tilt.addEventListener('pointermove',e=>{
+  if(still.matches)return;
+  const r=tilt.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
+  card.style.setProperty('--ry',((x-.5)*16)+'deg');card.style.setProperty('--rx',((.5-y)*16)+'deg');
+  card.style.setProperty('--mx',(x*100)+'%');card.style.setProperty('--my',(y*100)+'%');
+});
+tilt.addEventListener('pointerleave',()=>{card.style.setProperty('--rx','0deg');card.style.setProperty('--ry','0deg')});
+
+let h2c=null;
+function loadH2C(){return h2c||(h2c=new Promise((ok,ng)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';s.onload=()=>ok(window.html2canvas);s.onerror=()=>{h2c=null;ng(new Error('画像ツールを読み込めませんでした'))};document.head.appendChild(s)}))}
+const modal=$('#modal');
+$('#mClose').onclick=()=>modal.classList.remove('on');
+modal.addEventListener('click',e=>{if(e.target===modal)modal.classList.remove('on')});
+$('#saveBtn').onclick=async()=>{
+  modal.classList.add('on');$('#mImg').removeAttribute('src');$('#mTxt').textContent='画像を作っています…';
+  try{
+    const f=await loadH2C();
+    card.style.setProperty('--rx','0deg');card.style.setProperty('--ry','0deg');card.style.transition='none';
+    const c=await f(card,{scale:3,backgroundColor:null});
+    card.style.transition='';
+    $('#mImg').src=c.toDataURL('image/png');
+    $('#mTxt').textContent='長押し(パソコンは右クリック)で保存してね';
+  }catch(e){$('#mTxt').textContent=e.message||'画像にできませんでした'}
+};
+
+let state={};
+loadSample();
+}
+</script>
+</body>
+</html>
